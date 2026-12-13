@@ -743,6 +743,10 @@
     <string name="web_blocked_title">无法在应用内用 Google 登录</string>
     <string name="web_blocked_desc">Google 不允许在应用内的网页中登录。改用浏览器登录，完成后会自动回到 DSH。</string>
     <string name="web_no_browser">没有可用的浏览器，已改回在应用内登录。</string>
+    <string name="web_open_in_browser">在浏览器中打开</string>
+    <string name="web_app_unavailable">无法打开对应的应用，可能未安装。也可以点右上角的地球图标，在浏览器中打开本页。</string>
+    <string name="web_app_unavailable_short">无法打开对应的应用，可能未安装。</string>
+    <string name="web_browser_unavailable">没有可用的浏览器。</string>
     <string name="prov_group">第三方服务商</string>
     <string name="prov_group_desc">OpenAI 兼容接口。API Key 加密保存在本机，只在调用模型时交给引擎。</string>
     <string name="prov_add">添加服务商</string>

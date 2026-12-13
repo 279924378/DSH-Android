@@ -743,6 +743,10 @@
     <string name="web_blocked_title">Google sign-in is not allowed in the app</string>
     <string name="web_blocked_desc">Google does not allow signing in from a page inside an app. Sign in with your browser instead; DSH opens again when you are done.</string>
     <string name="web_no_browser">No browser available. Signing in inside the app instead.</string>
+    <string name="web_open_in_browser">Open in browser</string>
+    <string name="web_app_unavailable">Couldn\'t open the app for this link; it may not be installed. You can also open this page in your browser with the globe icon at the top right.</string>
+    <string name="web_app_unavailable_short">Couldn\'t open the app for this link; it may not be installed.</string>
+    <string name="web_browser_unavailable">No browser available.</string>
     <string name="prov_group">Third-party providers</string>
     <string name="prov_group_desc">OpenAI-compatible endpoints. API keys are encrypted on this device and only handed to the engine to call the model.</string>
     <string name="prov_add">Add provider</string>

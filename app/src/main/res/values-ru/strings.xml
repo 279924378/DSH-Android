@@ -740,6 +740,10 @@
     <string name="web_blocked_title">Google не разрешает вход внутри приложения</string>
     <string name="web_blocked_desc">Google не разрешает входить со страницы внутри приложения. Войди через браузер — после входа DSH откроется снова.</string>
     <string name="web_no_browser">Нет доступного браузера. Вход продолжится внутри приложения.</string>
+    <string name="web_open_in_browser">Открыть в браузере</string>
+    <string name="web_app_unavailable">Не удалось открыть приложение для этой ссылки — возможно, оно не установлено. Можно открыть страницу в браузере: значок глобуса справа вверху.</string>
+    <string name="web_app_unavailable_short">Не удалось открыть приложение для этой ссылки — возможно, оно не установлено.</string>
+    <string name="web_browser_unavailable">Нет доступного браузера.</string>
     <string name="prov_group">Сторонние провайдеры</string>
     <string name="prov_group_desc">Интерфейс, совместимый с OpenAI. API Key хранится на устройстве в зашифрованном виде и передаётся движку только при вызове модели.</string>
     <string name="prov_add">Добавить провайдера</string>
