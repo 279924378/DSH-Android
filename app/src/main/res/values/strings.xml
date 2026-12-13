@@ -154,6 +154,11 @@
     <string name="files_n">文件 ×%1$d</string>
     <string name="turn_done_in">已完成，用时 %1$s</string>
     <string name="turn_done">已完成</string>
+    <!-- A plugin's "/" command in the conversation (#100) -->
+    <string name="command_running">正在执行</string>
+    <string name="command_done">已执行</string>
+    <string name="command_failed">执行失败</string>
+    <string name="slash_plugin_command">插件 %1$s</string>
     <string name="turn_failed">本轮运行失败</string>
     <string name="turn_stopped">已停止</string>
     <string name="turn_steered">插话前的处理</string>
