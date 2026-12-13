@@ -88,14 +88,17 @@ object Surface {
             if (op.s("op") != "replace" || !marker.isEmptyMessage()) return@forEachIndexed
             val start = op.l("startSeq") ?: return@forEachIndexed
             val end = op.l("endSeq") ?: return@forEachIndexed
-            var from = events.indexOfFirst { it.seq == start }
-            val to = events.indexOfFirst { it.seq == end }
-            if (from < 0 || to < from || to >= m) return@forEachIndexed
-            // The turn the first removed message opened goes with it (its start and the inbox entry before it).
-            while (from > 0 && events[from - 1].type in TURN_OPENERS) from--
-            for (i in from until m) {
-                // Commands after the range ran later (the rewind itself): they stay.
-                if (i > to && events[i].type in COMMAND_RECORDS) continue
+            if (end < start) return@forEachIndexed
+            // Match as a seq range over engine events (seq >= 0) so unlogged boundary events
+            // (system/message, developer/message) never abort removal.
+            var from = (0 until m).firstOrNull { i -> events[i].seq in start..end } ?: return@forEachIndexed
+            var to = (m - 1 downTo from).firstOrNull { i -> events[i].seq in start..end } ?: return@forEachIndexed
+            // Walk back across the turn's openers (step/start, non-user context messages, turn/start, inbox entry).
+            while (from > 0 && isTurnOpener(events[from - 1])) from--
+            // Walk forward only across immediate turn closers (never wiping later un-rewound turns on a partial purge).
+            while (to + 1 < m && events[to + 1].type in TURN_CLOSERS) to++
+            for (i in from..to) {
+                if (events[i].type in COMMAND_RECORDS) continue
                 out += i
             }
         }
@@ -107,7 +110,13 @@ object Surface {
         if ((k == "startSeq" || k == "endSeq") && v is JsonPrimitive) v.longOrNull?.let { JsonPrimitive(it + offset) } ?: v else v
     })
 
-    private val TURN_OPENERS = setOf("turn/start", "agent/inbox/spliced")
+    private fun isTurnOpener(e: LoggedEvent): Boolean = when (e.type) {
+        "turn/start", "step/start", "agent/inbox/spliced" -> true
+        "user/message" -> e.data.o("source")?.s("kind") != "user"
+        else -> false
+    }
+
+    private val TURN_CLOSERS = setOf("step/end", "turn/end", TURN_OUTCOME, "app/stopped")
     private val COMMAND_RECORDS = setOf("command/run", "command/done", "app/command")
 
     private fun LoggedEvent.isEmptyMessage(): Boolean {

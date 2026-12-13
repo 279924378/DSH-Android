@@ -27,8 +27,16 @@
 - Seen 2× (2026-11-03, 2026-11-28).
 
 **引擎兼容模式与崩溃恢复策略改动必须覆盖所有真实崩溃记录来源，且不得误伤附件处理等 Wasm 必需能力。**
-- `#66` 初版兼容模式（`a85df2b`）在禁用 JIT 时影响了 Wasm 附件路径且漏计部分崩溃记录，随后在 `e69ff1a` 修正为保留 WebAssembly 并计入全部崩溃记录，由 `EngineNodeOptionsTest` 锁定。
-- Seen 1× (2026-12-13).
+- `#66` 初版兼容模式（`a85df2b`）在禁用 JIT 时影响了 Wasm 附件路径且漏计部分崩溃记录，随后在 `e69ff1a` 修正为保留 WebAssembly 并计入全部崩溃记录，由 `EngineNodeOptionsTest` 锁定；发版前复查再补齐启动阶段崩溃收集、重试前等待 `collectExits()` 及单短横/下划线 V8 别名（`-jitless`/`--no_expose_wasm`）拦截。
+- Seen 2× (2026-12-13, 2026-12-14).
+
+**在 `compileSdk 37` / `minSdk 29` 下严禁裸用 Android API 33+ 才加入的 JDK 10/11 标准库 API（`BigInteger.TWO`、`ByteArrayOutputStream.toString(Charset)`、`InputStream.readNBytes(Int)`），必用 API 29 安全替代。**
+- 发版前全仓复查同批检出 3 处会在 Android 10–12 运行时抛 `NoSuchFieldError`/`NoSuchMethodError` 的高 API 误用：`Spake2.kt`（`BigInteger.TWO`）、`RemoteLaunch.kt`（`ByteArrayOutputStream.toString(Charsets.UTF_8)`）、`RemoteUi.kt`（`InputStream.readNBytes(65536)`）。
+- Seen 1× (2026-12-14).
+
+**凡拼接 Shell 命令、处理外部 URI/Intent、或对外暴露本地目录（SAF / 技能目录）时，必先做严格白名单/规范路径校验且禁用跟随符号链接的递归文件操作。**
+- 发版前复查在 4 个跨边界入口检出同类隐患：`SystemTools.kt` `setting_get`/`setting_put` 未校验 namespace/key 且未引用 value（`uid 2000` 命令注入）、`SignInRouting.kt` 未拦截 `file:`/`content:`/`android-app:` 及非法 `package`、`WorkspaceProvider.kt` 递归删除/复制跟随目录内符号链接、`plugin-extensions/index.js` `agentsSkillDir` 未做 `path.resolve` 越界校验。
+- Seen 1× (2026-12-14).
 
 ## 打包、发布与多会话集成
 

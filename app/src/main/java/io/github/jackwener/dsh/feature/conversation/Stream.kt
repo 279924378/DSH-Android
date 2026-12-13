@@ -133,20 +133,27 @@ fun ChatStream(
     val scope = rememberCoroutineScope()
     var follow by rememberSaveable { mutableStateOf(true) }
     val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
-    LaunchedEffect(atBottom) { if (atBottom) follow = true }
+    // A tap in the list (opening a step group, a long message) grows it under the finger: keep the view
+    // where the user looks until new content arrives or the user returns to the bottom.
+    var hold by remember { mutableStateOf(false) }
+    LaunchedEffect(atBottom) { if (atBottom) { follow = true; hold = false } }
     // One stream shown for another conversation (the quick panel): its latest.
     var shown by rememberSaveable { mutableStateOf(live.sessionId) }
-    LaunchedEffect(live.sessionId) { if (shown != live.sessionId) { shown = live.sessionId; follow = true } }
+    LaunchedEffect(live.sessionId) { if (shown != live.sessionId) { shown = live.sessionId; follow = true; hold = false } }
     // A drag stops following; where the scroll comes to rest (after any fling) decides.
     LaunchedEffect(listState) {
         var dragged = false
         launch { listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) { dragged = true; follow = false } } }
-        snapshotFlow { listState.isScrollInProgress }.collect { scrolling -> if (!scrolling && dragged) { dragged = false; follow = !listState.canScrollForward } }
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling && dragged) {
+                dragged = false
+                val bottom = !listState.canScrollForward
+                follow = bottom
+                if (bottom) hold = false
+            }
+        }
     }
-    // A tap in the list (opening a step group, a long message) grows it under the finger: keep the view
-    // where the user looks until new content arrives.
-    var hold by remember { mutableStateOf(false) }
-    val tailKey = conv.turns.lastOrNull()?.let { it.blocks.size to it.status } to (live.running to live.steers.size)
+    val tailKey = listOf(conv.turns.size, conv.turns.lastOrNull()?.key, conv.turns.lastOrNull()?.blocks?.size, conv.turns.lastOrNull()?.status, live.events.size, live.running, live.runningCommand, live.steers.size)
     LaunchedEffect(tailKey) { hold = false }
     // Keep the tail in view while following, whatever made the content grow.
     LaunchedEffect(listState) {
@@ -154,7 +161,6 @@ fun ChatStream(
             if (pin) listState.layoutInfo.totalItemsCount.takeIf { it > 0 }?.let { listState.scrollToItem(it - 1, Int.MAX_VALUE / 2) }
         }
     }
-    val lastIndex = conv.turns.size + live.steers.size
 
     Box(modifier) {
         LazyColumn(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); hold = true } },
@@ -178,7 +184,13 @@ fun ChatStream(
         AnimatedVisibility(!follow && !atBottom, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp), enter = fadeIn(), exit = fadeOut()) {
             val c = Dsh.colors
             Box(Modifier.size(34.dp).elevated(CircleShape, c.borderL2).clip(CircleShape).background(c.floating)
-                .pressable({ follow = true; hold = false; scope.launch { listState.animateScrollToItem(lastIndex, Int.MAX_VALUE / 2) } }, CircleShape),
+                .pressable({
+                    follow = true; hold = false
+                    scope.launch {
+                        val target = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                        listState.animateScrollToItem(target, Int.MAX_VALUE / 2)
+                    }
+                }, CircleShape),
                 contentAlignment = Alignment.Center) {
                 Chevron(size = 16.dp, tint = c.labelSecondary)
                 val label = stringResource(R.string.back_to_bottom)
@@ -206,7 +218,7 @@ private fun TurnView(
         Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
             turn.user?.let { UserMessage(it, compact, null) }
             Spacer(Modifier.height(8.dp))
-            CommandResult(cmd, live = isLast)
+            CommandResult(cmd, live = isLast && (live.running || live.runningCommand))
         }
         return
     }
@@ -451,6 +463,7 @@ private fun ErrorRow(e: TurnError, onRetry: (TurnError) -> Unit, onOpenSettings:
     }
     val message = when {
         e.kind == "no_credentials" || e.kind == "no_key" -> stringResource(R.string.err_no_key)
+        e.kind == io.github.jackwener.dsh.core.remote.RemoteErrors.KIND -> e.message
         needsSignIn -> ""
         accountQuota -> stringResource(R.string.acct_quota_desc)
         net != null -> stringResource(net.cause.message) + (net.cause.hint?.let { " " + stringResource(it) } ?: "")

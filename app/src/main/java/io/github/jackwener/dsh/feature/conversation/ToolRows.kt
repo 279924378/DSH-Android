@@ -106,7 +106,7 @@ fun ToolRow(t: Block.Tool, sessionId: String, onInspect: (String) -> Unit) {
         else -> c.labelTertiary
     }
     // Directory listing off the main thread (one per tool row).
-    val shots by androidx.compose.runtime.produceState(emptyList<java.io.File>(), t.callId, t.state) {
+    val shots by androidx.compose.runtime.produceState(emptyList<java.io.File>(), sessionId, t.callId, t.state) {
         value = if (t.state == ToolState.Done) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ShotStore.files(context, sessionId, t.callId) } else emptyList()
     }
     Column {
