@@ -151,6 +151,11 @@
     <string name="files_n">Файлы ×%1$d</string>
     <string name="turn_done_in">Готово за %1$s</string>
     <string name="turn_done">Готово</string>
+    <!-- A plugin's "/" command in the conversation (#100) -->
+    <string name="command_running">Выполняется</string>
+    <string name="command_done">Выполнено</string>
+    <string name="command_failed">Не удалось</string>
+    <string name="slash_plugin_command">Плагин %1$s</string>
     <string name="turn_failed">Раунд завершился ошибкой</string>
     <string name="turn_stopped">Остановлено</string>
     <string name="turn_steered">Обработка до вклинивания</string>

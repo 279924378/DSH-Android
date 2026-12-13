@@ -154,6 +154,11 @@
     <string name="files_n">Files ×%1$d</string>
     <string name="turn_done_in">Completed in %1$s</string>
     <string name="turn_done">Completed</string>
+    <!-- A plugin's "/" command in the conversation (#100) -->
+    <string name="command_running">Running</string>
+    <string name="command_done">Done</string>
+    <string name="command_failed">Failed</string>
+    <string name="slash_plugin_command">Plugin %1$s</string>
     <string name="turn_failed">This turn failed</string>
     <string name="turn_stopped">Stopped</string>
     <string name="turn_steered">Before your message</string>
