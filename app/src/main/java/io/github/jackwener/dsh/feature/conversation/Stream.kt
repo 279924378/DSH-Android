@@ -68,6 +68,9 @@ import io.github.jackwener.dsh.core.designsystem.Chevron
 import io.github.jackwener.dsh.core.designsystem.DButton
 import io.github.jackwener.dsh.core.designsystem.Dsh
 import io.github.jackwener.dsh.core.designsystem.DshMarkdown
+import io.github.jackwener.dsh.core.designsystem.LocalImageScope
+import io.github.jackwener.dsh.core.session.ImageScope
+import androidx.compose.runtime.CompositionLocalProvider
 import io.github.jackwener.dsh.core.designsystem.DshType
 import io.github.jackwener.dsh.core.designsystem.Fmt
 import io.github.jackwener.dsh.core.designsystem.HDivider
@@ -162,7 +165,12 @@ fun ChatStream(
         }
     }
 
-    Box(modifier) {
+    // How this conversation's images resolve (#102): the local engine's files, or a remote computer's.
+    val context = LocalContext.current
+    val imageScope = remember(live.hostId, conv.cwd) {
+        ImageScope(live.hostId != null, java.io.File(context.filesDir, "dsh-home"), io.github.jackwener.dsh.core.platform.Workspace.home(context), conv.cwd)
+    }
+    CompositionLocalProvider(LocalImageScope provides imageScope) { Box(modifier) {
         LazyColumn(Modifier.fillMaxSize().pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); hold = true } },
             state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
             if (!lineage.isEmpty) item(key = "lineage") { LineageRow(lineage, onOpenSession) }
@@ -197,7 +205,7 @@ fun ChatStream(
                 Box(Modifier.matchParentSize().semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button })
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -234,7 +242,7 @@ private fun TurnView(
         }
         turn.reply?.let { reply ->
             Spacer(Modifier.height(12.dp))
-            SelectionContainer { DshMarkdown(reply.text) }
+            AssistantText(reply, selectable = true)
         }
         val end = turn.endReason
         if (turn.status == TurnStatus.Stopped && turn.error == null && !running && end != EndReason.Budget) {
@@ -263,7 +271,7 @@ private fun ProcessBlocks(turnKey: String, blocks: List<Block>, live: Boolean, s
         segments.forEachIndexed { i, seg ->
             val segLive = live && i == segments.lastIndex
             when (val b = seg.first()) {
-                is Block.Text -> Box(Modifier.padding(vertical = 8.dp)) { DshMarkdown(b.text) }
+                is Block.Text -> Box(Modifier.padding(vertical = 8.dp)) { AssistantText(b, selectable = false) }
                 is Block.Compaction -> CompactionRow(b)
                 is Block.Notice -> NoticeRow(b)
                 else -> StepGroup("$turnKey/$i", seg, segLive, sessionId, onInspect)
@@ -332,9 +340,14 @@ private fun UserMessage(u: UserMsg, compact: Boolean, actions: TurnActions?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Box {
             Column(horizontalAlignment = Alignment.End) {
-                if (u.images > 0 || u.files > 0) {
+                // The attached images as thumbnails (#102); a remote conversation's are on its computer.
+                val thumbs = if (LocalImageScope.current.remote) emptyList() else u.imageRefs
+                if (thumbs.isNotEmpty()) AttachmentImages(thumbs, Modifier.widthIn(max = maxW).padding(bottom = 8.dp)
+                    .then(longPress?.let { Modifier.longPress(it) } ?: Modifier), maxHeight = 160.dp, end = true)
+                val tagged = if (thumbs.isEmpty()) u.images else 0
+                if (tagged > 0 || u.files > 0) {
                     Row(Modifier.padding(bottom = 8.dp).then(longPress?.let { Modifier.longPress(it) } ?: Modifier), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (u.images > 0) Tag(stringResource(R.string.images_n, u.images))
+                        if (tagged > 0) Tag(stringResource(R.string.images_n, tagged))
                         if (u.files > 0) Tag(stringResource(R.string.files_n, u.files))
                     }
                 }
