@@ -218,7 +218,8 @@ enum class ToolState { Running, Done, Error, Rejected, Stopped }
 sealed interface Block {
     val key: String
     data class Reasoning(override val key: String, val text: String) : Block
-    data class Text(override val key: String, val text: String, val interrupted: Boolean) : Block
+    /** [images]: the message's image blocks (#102; dsh's models answer in text today, so forward-compatible). */
+    data class Text(override val key: String, val text: String, val interrupted: Boolean, val images: List<AttachmentImage> = emptyList()) : Block
     data class Tool(
         override val key: String,
         val callId: String,
@@ -231,6 +232,8 @@ sealed interface Block {
         val meta: JsonElement?,
         val startTime: Long,
         val endTime: Long?,
+        /** Images the result carries (#102): read_image, a plugin's sticker. */
+        val images: List<AttachmentImage> = emptyList(),
     ) : Block
     data class Compaction(override val key: String, val live: Boolean, val count: Int, val tokens: Long, val summary: String, val failed: Boolean) : Block
     /** [kind]: a [CONTINUATION_NOTICES] kind or null; [resumed]: its continuation has started (shown in the past tense). */
@@ -252,7 +255,10 @@ enum class CommandState { Running, Done, Failed }
 data class UserMsg(
     val seq: Long, val time: Long, val text: String, val images: Int, val files: Int,
     val messageId: String? = null, val attachments: List<JsonObject> = emptyList(),
-)
+) {
+    /** The attached images (#102), shown as thumbnails. */
+    val imageRefs: List<AttachmentImage> get() = attachments.mapNotNull(AttachmentImage::of)
+}
 
 /** [Steered]: the part of a running turn before a message the user steered into it; the turn goes on in the next [Turn]. */
 enum class TurnStatus { Running, Completed, Failed, Stopped, MaxTokens, Steered }
@@ -424,7 +430,9 @@ object Projector {
                     val t = current(e.time, e.seq)
                     val content = d.o("message")?.get("content")
                     reasoningOf(content).takeIf { it.isNotBlank() }?.let { t.blocks += Block.Reasoning("r${e.seq}", it) }
-                    textOf(content).takeIf { it.isNotBlank() }?.let { t.blocks += Block.Text("x${e.seq}", it, d.b("interrupted") == true) }
+                    val text = textOf(content)
+                    val images = AttachmentImage.allOf(content)
+                    if (text.isNotBlank() || images.isNotEmpty()) t.blocks += Block.Text("x${e.seq}", text, d.b("interrupted") == true, images)
                     Usage.of(d.o("usage"))?.let { u -> t.usage += u; total += u; if (u.input > 0) context = u.input }
                 }
                 "tool/call" -> {
@@ -450,6 +458,7 @@ object Projector {
                             error = if (isError) (err?.s("reason")?.takeIf { it.isNotBlank() } ?: text.lineSequence().firstOrNull { it.isNotBlank() }) else null,
                             meta = d["meta"],
                             endTime = e.time,
+                            images = AttachmentImage.allOf(msg["content"]),
                         ) else b
                     }
                 }
