@@ -22,6 +22,7 @@ import { KNOWN_WEB_ONLY } from './precheck.js'
 import { fromManagerResult, labelsOf, localizedString, localizedText, marketError, userError } from './errors.js'
 import { fetchFirst, fetchLinkJson, fetchMirrored, fetchText, npmFileUrls, usePreferences } from './fetch-sources.js'
 import { skillScripts } from './skills.js'
+import { pruneSources } from './plugin-sources.js'
 import { clientPlatform, clientPlatformOf, hasPlainConfig } from './rows.js'
 
 export const name = 'android-extensions'
@@ -454,7 +455,7 @@ export function apply(ctx) {
   async function resolveInput(input) {
     const { resolveSource, SourceError } = await import('./sources.js')
     try {
-      return { source: { ...await resolveSource(input, { registry: plan()[0], staging: p.staging }), input: String(input) } }
+      return { source: { ...await resolveSource(input, { registry: plan()[0], staging: p.staging, sourceDir: p.sourceDir }), input: String(input) } }
     } catch (error) {
       if (error instanceof SourceError) return { error: userError(error.code, { input: String(input).slice(0, 200), ...error.params }) }
       return { error: userError('unknown', { reason: firstLine(error) }) }
@@ -487,6 +488,7 @@ export function apply(ctx) {
     state.askBeforeCall = state.askBeforeCall.filter(k => k !== bundle)
     state.pendingRemoval = state.pendingRemoval.filter(n => n !== bundle)
     save()
+    pruneSources(p.sourceDir, [p.profile, p.mcpServers])
     settle()
     changed()
     return changeView(result)
