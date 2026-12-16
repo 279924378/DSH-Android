@@ -12,6 +12,7 @@
     "boot.js",
     "errors.js",
     "sources.js",
+    "plugin-sources.js",
     "fetch-sources.js",
     "archive.js",
     "scan.js",
