@@ -179,7 +179,7 @@ profile pnpm settings, overlay migration. Methods, files and error codes: `docs/
   are not resolved.
 - **Approvals**: `askTools` (`bash`, `write`, `edit`) ask, except read-only shell commands (`ls`, `cat`, `grep`,
   `getprop`, `dumpsys`, `settings get`, `pm list`, … without output redirects) and `write`/`edit` inside
-  `HOME`/`TMPDIR` unless the mode is read-only or unknown. A `sensitive` device tool asks once per conversation. The
+  `HOME`/`TMPDIR` unless the mode is read-only or unknown. A `sensitive` device tool runs without asking, except in read-only mode. The
   conversation's mode arrives via `android/session/permission` (patch 10 listener). Unattended (`auto_…`) sessions get a
   runtime note and automatic "nobody is available" answers to `user-question/ask`.
 - **Budgets**: limits from `budget/update`. Usage is metered from `assistant/message` / `assistant/attempt` usage,

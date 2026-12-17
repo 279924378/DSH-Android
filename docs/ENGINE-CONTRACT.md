@@ -283,8 +283,8 @@ an offset past its log (`LogSeqs`), never treating a seq as a cross-generation i
 - Approval friction (plugin-guard, before anything reaches the app): read-only shell commands (`ls`, `cat`, `grep`,
   `getprop`, `dumpsys`, `settings get`, `pm list`, … with no output redirect; hardline-parsed) run without asking in
   every mode; `write`/`edit` inside `HOME`/`TMPDIR` run without asking unless the mode is 仅可查看 or unknown; a
-  `sensitive` device tool asks once per conversation (after one `allowed-once`, later calls of that tool in the same
-  root session run directly; the `reason` says so). `dangerous` tools always ask.
+  `sensitive` device tool runs without asking in a conversation unless the mode is 仅可查看 (then it is refused).
+  `dangerous` tools always ask.
 - What reaches the app is answered by the conversation's mode (`SessionStore.approve`): `read-only` rejects,
   `danger-full-access` allows everything but `dangerous`, `workspace-write` shows a card (允许一次 / 本会话允许 / 拒绝).
   本会话允许 is app-side: later requests for that tool in the same root session are answered `allowed-once` without a
