@@ -128,6 +128,7 @@
     <string name="queue_edit">编辑排队消息</string>
     <string name="queue_delete">删除排队消息</string>
     <string name="queue_steer">插话发送</string>
+    <string name="queue_to_front">移到最前</string>
     <string name="steer_pending">等待插入当前任务</string>
     <string name="todos">任务</string>
     <string name="todos_all_done">全部完成</string>

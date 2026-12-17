@@ -663,9 +663,13 @@ fun ContextRing(tokens: Long, window: Long, source: io.github.jackwener.dsh.core
     }
 }
 
-/** Queue dock (dsh QueueDock): tucked above the composer; edit pulls a message back into the draft. */
+/**
+ * Queue dock (dsh QueueDock): tucked above the composer; edit pulls a message back into the draft.
+ * [promoteOnly]: the turn cannot be steered (a computer's dsh, #51), so 立即发送 moves a message to the
+ * front instead, and the first one has nothing to do.
+ */
 @Composable
-fun QueueDock(queue: List<QueuedMessage>, onEdit: (QueuedMessage) -> Unit, onDelete: (QueuedMessage) -> Unit, onSendNow: (QueuedMessage) -> Unit) {
+fun QueueDock(queue: List<QueuedMessage>, onEdit: (QueuedMessage) -> Unit, onDelete: (QueuedMessage) -> Unit, onSendNow: (QueuedMessage) -> Unit, promoteOnly: Boolean = false) {
     if (queue.isEmpty()) return
     val c = Dsh.colors
     var open by remember { mutableStateOf(queue.size == 1) }
@@ -677,13 +681,15 @@ fun QueueDock(queue: List<QueuedMessage>, onEdit: (QueuedMessage) -> Unit, onDel
             Text(stringResource(R.string.queued_n, queue.size), Modifier.weight(1f), style = DshType.xs13m, color = c.labelSecondary)
             Chevron(open = open)
         }
-        if (open || queue.size == 1) queue.forEach { q ->
+        if (open || queue.size == 1) queue.forEachIndexed { i, q ->
             Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (queue.size == 1) { DIcon(R.drawable.dsw_queue_outline, size = 14.dp, tint = c.labelTertiary); Spacer(Modifier.width(6.dp)) }
                 Text(q.text, Modifier.weight(1f), style = DshType.xs13, color = c.labelSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 IconBtn(R.drawable.dsw_edit_outline, { onEdit(q) }, size = 40.dp, iconSize = 14.dp, contentDescription = stringResource(R.string.queue_edit))
                 IconBtn(R.drawable.dsw_trash_outline, { onDelete(q) }, size = 40.dp, iconSize = 14.dp, contentDescription = stringResource(R.string.queue_delete))
-                IconBtn(R.drawable.dsw_paper_plane_outline, { onSendNow(q) }, size = 40.dp, iconSize = 14.dp, contentDescription = stringResource(R.string.queue_steer))
+                if (!promoteOnly) IconBtn(R.drawable.dsw_paper_plane_outline, { onSendNow(q) }, size = 40.dp, iconSize = 14.dp, contentDescription = stringResource(R.string.queue_steer))
+                else if (i > 0) IconBtn(R.drawable.dsw_chevron_up_outline, { onSendNow(q) }, size = 40.dp, iconSize = 14.dp, contentDescription = stringResource(R.string.queue_to_front))
+                else Spacer(Modifier.width(40.dp))
             }
         }
     }

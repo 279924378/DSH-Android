@@ -128,6 +128,7 @@
     <string name="queue_edit">Edit queued message</string>
     <string name="queue_delete">Delete queued message</string>
     <string name="queue_steer">Steer</string>
+    <string name="queue_to_front">Move to front</string>
     <string name="steer_pending">Pending: the agent sees it at its next step</string>
     <string name="todos">To-dos</string>
     <string name="todos_all_done">All done</string>
