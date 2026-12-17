@@ -99,8 +99,9 @@ data class AdbPairingFlow(
  * wireless-debugging code (SPAKE2 over TLS, [AdbPairing]), then connect to 127.0.0.1 on the TLS
  * port ([AdbConnection], port from mDNS or typed by the user) with DSH's key, which lives only in
  * app-private storage. Connections open on demand and close after a short idle time, so the
- * system's "wireless debugging connected" state does not linger. Shizuku stays first wherever it
- * is ready ([io.github.jackwener.dsh.core.platform.DeviceShell]).
+ * system's "wireless debugging connected" state does not linger; wireless debugging itself is
+ * turned back off then if DSH was the one that turned it on. Shizuku stays first wherever it is
+ * ready ([io.github.jackwener.dsh.core.platform.DeviceShell]).
  */
 @Singleton
 class LocalAdb @Inject constructor(@ApplicationContext private val context: Context) {
@@ -177,7 +178,10 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
         throw IOException(_state.value.reason)
     }
 
-    /** Closes an idle connection after [IDLE_MS]; the next command reconnects (about a second). */
+    /**
+     * Closes an idle connection after [IDLE_MS], and wireless debugging with it when DSH turned it on;
+     * the next command reconnects (a few seconds when it has to turn wireless debugging on again).
+     */
     private fun touch() {
         if (inFlight.get() > 0) return
         val next = scope.launch {
@@ -187,6 +191,7 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
                 conn?.let { it.onClosed = null; it.close() }
                 conn = null
                 _state.update { if (it is LocalAdbState.Ready) it.copy(connected = false) else it }
+                restoreWirelessDebugging()
             }
         }
         idleJob.getAndSet(next)?.cancel()
@@ -235,6 +240,8 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
         if (conn !== c) return
         conn = null
         Log.i(TAG, "connection lost: $err")
+        // Turned off by the user or the system (Wi-Fi changed): if it comes back on, it is not ours to turn off.
+        if (!wirelessDebuggingOn()) prefs.edit().remove(KEY_WE_ENABLED_WIFI).apply()
         // Wireless debugging turned off, Wi-Fi changed, …: probe without flipping wireless debugging back on.
         scope.launch { delay(1_000); connect(autoEnable = false) }
     }
@@ -248,6 +255,7 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
                 conn = null
                 idleJob.getAndSet(null)?.cancel()
                 _state.value = if (paired) LocalAdbState.Off else LocalAdbState.NotPaired
+                restoreWirelessDebugging()
             }
         }
     }
@@ -262,10 +270,9 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
             try { return openOn(port) } catch (e: AdbNotPairedException) { throw e } catch (e: IOException) { last = e }
         }
         if (manualPort != null) throw last ?: NoPortException("port $manualPort did not answer")
-        // After a reboot wireless debugging is usually off; with WRITE_SECURE_SETTINGS (granted to
-        // ourselves over this channel before) turn it back on, as Shizuku's start-on-boot does.
-        val port = findConnectPort(MDNS_WAIT_MS)
-            ?: (if (autoEnable && turnOnWirelessDebugging()) findConnectPort(MDNS_WAIT_AFTER_ENABLE_MS) else null)
+        // Wireless debugging is off after a reboot or our own idle close; with WRITE_SECURE_SETTINGS
+        // (granted to ourselves over this channel before) turn it on, as Shizuku's start-on-boot does.
+        val port = (if (autoEnable && turnOnWirelessDebugging()) findConnectPort(MDNS_WAIT_AFTER_ENABLE_MS) else findConnectPort(MDNS_WAIT_MS))
             ?: throw NoPortException("no wireless-debugging service found (is it on, with Wi-Fi connected?)")
         return openOn(port)
     }
@@ -281,11 +288,21 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
 
     private fun canWriteSecureSettings() = context.checkSelfPermission(WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
+    private fun wirelessDebuggingOn() = runCatching { Settings.Global.getInt(context.contentResolver, ADB_WIFI_ENABLED, 0) == 1 }.getOrDefault(false)
+
+    /** True when this call turned wireless debugging on (it was off); remembered so [restoreWirelessDebugging] turns it off again. */
     private fun turnOnWirelessDebugging(): Boolean {
-        if (!canWriteSecureSettings()) return false
-        val on = runCatching { Settings.Global.getInt(context.contentResolver, ADB_WIFI_ENABLED, 0) == 1 }.getOrDefault(false)
-        if (on) return false
-        return runCatching { Settings.Global.putInt(context.contentResolver, ADB_WIFI_ENABLED, 1) }.getOrDefault(false)
+        if (!canWriteSecureSettings() || wirelessDebuggingOn()) return false
+        val ok = runCatching { Settings.Global.putInt(context.contentResolver, ADB_WIFI_ENABLED, 1) }.getOrDefault(false)
+        if (ok) prefs.edit().putBoolean(KEY_WE_ENABLED_WIFI, true).apply()
+        return ok
+    }
+
+    /** Wireless debugging is a system-wide switch: turn it off only when DSH turned it on, never the user's own. */
+    private fun restoreWirelessDebugging() {
+        if (!prefs.getBoolean(KEY_WE_ENABLED_WIFI, false)) return
+        prefs.edit().remove(KEY_WE_ENABLED_WIFI).apply()
+        if (canWriteSecureSettings() && wirelessDebuggingOn()) runCatching { Settings.Global.putInt(context.contentResolver, ADB_WIFI_ENABLED, 0) }
     }
 
     /** One-time `pm grant` of WRITE_SECURE_SETTINGS (a development permission the shell user may grant). */
@@ -394,6 +411,7 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PORT = "port"
         private const val KEY_UID = "uid"
+        private const val KEY_WE_ENABLED_WIFI = "we_enabled_wifi"
         private const val WRITE_SECURE_SETTINGS = "android.permission.WRITE_SECURE_SETTINGS"
         private const val ADB_WIFI_ENABLED = "adb_wifi_enabled"
         private const val RETRY_AFTER_MS = 20_000L
