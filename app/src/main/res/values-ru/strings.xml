@@ -125,6 +125,7 @@
     <string name="queue_edit">Изменить сообщение в очереди</string>
     <string name="queue_delete">Удалить сообщение из очереди</string>
     <string name="queue_steer">Вклиниться</string>
+    <string name="queue_to_front">Переместить в начало</string>
     <string name="steer_pending">Ждёт вклинивания в текущую задачу</string>
     <string name="todos">Задачи</string>
     <string name="todos_all_done">Всё выполнено</string>
